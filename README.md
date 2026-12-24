@@ -52,6 +52,21 @@ npm run start:electron # run the production build
 npm run dist           # electron-builder: Windows NSIS · macOS DMG · Linux AppImage → release/
 ```
 
+### Single-file Windows exe (one file)
+
+`release/AetherIDE.exe` (~13 MB) is the whole app in one file — double-click it on Windows 10/11
+(x64). The first run needs internet once: it downloads the official Electron runtime (~110 MB)
+into `%LOCALAPPDATA%\Programs\AetherIDE` and launches. After that it starts instantly, and
+**updating = replacing the one .exe file**. The exe is unsigned, so SmartScreen may warn —
+choose *More info → Run anyway*. Rebuild it with:
+
+```bash
+bash scripts/build-single-exe.sh   # → release/AetherIDE.exe
+```
+
+(The script cross-compiles the launcher in `scripts/windows-launcher.c` with Zig and appends the
+packaged app; `npm run dist` above remains the standard electron-builder installer path.)
+
 ### Web preview (no install of compilers needed)
 
 ```bash
