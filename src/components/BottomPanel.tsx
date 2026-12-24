@@ -165,7 +165,7 @@ function ConsolePanel() {
         {!consoleLines.length && (
           <div className={tokens.faint}>
             {getApi().platform === 'web'
-              ? 'Console ready (web preview simulator).'
+              ? 'Console ready.'
               : 'Console ready — Run (Ctrl+Enter) executes the active file; Interactive keeps stdin open.'}
           </div>
         )}

@@ -3,7 +3,7 @@ import { Editor, loader, type OnMount } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 import { FolderOpen, Keyboard } from 'lucide-react';
 import { monacoLanguageFor, type Diagnostic } from '../../shared/types';
-import { useIdeStore, baseName } from '../store/useIdeStore';
+import { useIdeStore } from '../store/useIdeStore';
 import { monacoThemeFor, THEMES } from '../utils/theme';
 import { getApi } from '../services/bridge';
 
@@ -191,7 +191,7 @@ export default function EditorPane() {
         </div>
         {getApi().platform === 'web' && (
           <p className={`text-xs ${tokens.faint}`}>
-            Web preview: open <span className="font-mono">{baseName('/demo/AetherIDE-Demo')}</span> sources on the left — try <span className="font-mono">broken.cpp</span>.
+            Your files are saved in this browser workspace — try <span className="font-mono">broken.cpp</span> to see the Error Lens.
           </p>
         )}
       </div>

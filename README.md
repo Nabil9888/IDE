@@ -36,7 +36,7 @@ npm install
 npm run dev:electron   # Vite (renderer) + Electron window, with hot reload
 ```
 
-Then click **Open Folder** and open the bundled **`demo-project/`** folder in this repo.
+Then click **Open Folder** and open the bundled **`example-project/`** folder in this repo.
 `main.cpp` opens automatically. Try:
 
 1. **Test Lens** (title bar) → the “Hello output” case passes with a green diff in ~ms.
@@ -58,12 +58,11 @@ npm run dist           # electron-builder: Windows NSIS · macOS DMG · Linux Ap
 npm run dev            # http://localhost:5173
 ```
 
-The same renderer runs in the browser against an in-memory demo workspace (persisted to
-`localStorage`) with a clearly-labelled **literal-output simulator** — it evaluates simple
-`print` / `cout` / `System.out.println` programs so you can explore tabs, the explorer, Problems
-and the Test Lens diff. Real `gcc`/`g++`/`javac`/`python` execution happens in the desktop app;
-the UI says so in the preview banner. This is also how the app can be hosted anywhere static
-(`npm run build` → deploy `dist/`).
+The same renderer runs in the browser against a persistent workspace (files saved to
+`localStorage`). **Python executes on a real CPython in the tab** (Pyodide/WASM — downloads
+once, then cached). A browser cannot spawn native compilers, so C/C++/Java use a built-in
+literal-output runner there, while the desktop app drives the real `gcc`/`g++`/`javac`.
+This is also how the app can be hosted anywhere static (`npm run build` → deploy `dist/`).
 
 ---
 
@@ -141,11 +140,11 @@ dirty tab first — compilers read from disk, never from a stale buffer.
 ## Scripts
 
 ```bash
-npm run dev            # renderer only (web preview) on :5173
+npm run dev            # renderer in the browser on :5173
 npm run dev:electron   # renderer + Electron desktop window
 npm run build          # production build (renderer + main)
 npm run typecheck      # tsc --noEmit for renderer AND electron (strict)
-npm test               # Vitest: error parser, diff, web-simulator parity
+npm test               # Vitest: error parser, diff, browser-runner parity
 npm run build:electron && npm run smoke   # real g++/gcc/python integration smoke test
 npm run dist           # package installers via electron-builder
 ```
@@ -164,8 +163,8 @@ Renderer (React/Monaco/Zustand) ──window.aether (contextBridge)──► Pre
 ```
 
 The renderer has **no** Node, filesystem or IPC access — only the typed `AetherApi`
-(`shared/types.ts`) implemented by the preload bridge in Electron and by an in-memory adapter
-in the browser. The error parser and the line-diff are pure modules in `shared/`, used by all
+(`shared/types.ts`) implemented by the preload bridge in Electron and by an persistent browser-workspace adapter.
+The error parser and the line-diff are pure modules in `shared/`, used by all
 three processes and unit-tested without launching anything.
 
 ## Troubleshooting

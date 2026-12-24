@@ -192,7 +192,7 @@ export default function TestLens() {
           </button>
           {getApi().platform === 'web' && (
             <p className={`mt-1.5 text-center text-[10px] leading-snug ${tokens.faint}`}>
-              Web preview simulates literal print/cout output. The desktop app runs the real compiler.
+              Python runs on a real CPython in your browser (Pyodide, loads on first run). C/C++/Java compile natively in the desktop app.
             </p>
           )}
         </div>

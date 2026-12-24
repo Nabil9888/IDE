@@ -1,7 +1,6 @@
 import { FileCode2, FlaskConical, X } from 'lucide-react';
 import { useIdeStore } from '../store/useIdeStore';
 import { THEMES } from '../utils/theme';
-import { getApi } from '../services/bridge';
 
 export default function TabBar() {
   const tabs = useIdeStore((s) => s.tabs);
@@ -66,7 +65,7 @@ export default function TabBar() {
           className="inline-flex items-center gap-1.5 rounded-md bg-cyan-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
         >
           <FlaskConical size={13} className={testing ? 'aether-running' : ''} />
-          {getApi().platform === 'web' ? 'Run Tests (preview)' : 'Run Tests'}
+          Run Tests
         </button>
       </div>
     </div>

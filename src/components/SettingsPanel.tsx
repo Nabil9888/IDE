@@ -197,8 +197,9 @@ export default function SettingsPanel() {
             <h3 className={`mb-2 text-[11px] font-semibold tracking-wider uppercase ${tokens.muted}`}>Toolchain</h3>
             {getApi().platform === 'web' ? (
               <p className={`text-xs leading-relaxed ${tokens.muted}`}>
-                Web preview mode: no local compilers are available in the browser. The Electron desktop app
-                runs real <span className="font-mono">gcc · g++ · javac · python</span> from your PATH.
+                Python runs here on a real CPython in your browser (Pyodide — loads on first use).
+                C, C++ and Java need a native toolchain: the AetherIDE desktop app runs
+                <span className="font-mono"> gcc · g++ · javac </span> from your PATH for those.
               </p>
             ) : toolchain ? (
               <ul className="space-y-1">

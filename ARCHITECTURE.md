@@ -76,8 +76,7 @@ Strict three-process separation. The renderer can do *nothing* except render and
 
 shared/  (types.ts · errorParser.ts · diff.ts) — pure modules imported by ALL THREE
 processes, so the contract, the parser and the diff can never drift apart.
-Browser preview (no Electron): src/services/bridge.ts swaps window.aether for an
-in-memory adapter (webAdapter.ts + webSimulator.ts) implementing the same AetherApi.
+Browser preview (no Electron): src/services/bridge.ts swaps window.aether for a persistent browser adapter (webAdapter.ts + pythonRunner.ts for real CPython via Pyodide) implementing the same AetherApi.
 ```
 
 **Data flow, one Build press:** store saves the dirty tab (compilers read from disk) →
@@ -122,8 +121,9 @@ IDE/
 │   ├── store/useIdeStore.ts   ← Zustand: tabs, diagnostics, build/run, tests, settings, session
 │   ├── services/
 │   │   ├── bridge.ts          ← getApi(): Electron preload OR browser adapter
-│   │   ├── webAdapter.ts      ← in-memory AetherApi + demo workspace (browser preview)
-│   │   └── webSimulator.ts    ← literal print/cout simulator for the preview only
+│   │   ├── webAdapter.ts      ← persistent browser-workspace AetherApi (localStorage)
+│   │   ├── pythonRunner.ts    ← real CPython in-browser via Pyodide (WASM)
+│   │   └── browserRunner.ts   ← in-browser C/C++/Java literal-output runner
 │   ├── utils/  (theme.ts · diff.ts)
 │   └── components/
 │       ├── TitleBar.tsx       ← open/save/build/run/Test Lens/theme/settings + missing-tool warns
@@ -136,11 +136,11 @@ IDE/
 │       ├── SettingsPanel.tsx  ← themes, font/tab/wrap/minimap/auto-save, flags, timeouts
 │       └── StatusBar.tsx      ← diagnostics counts, toolchain chips, cursor, encoding
 │
-├── demo-project/              ← open THIS folder in the desktop app:
+├── example-project/              ← open THIS folder in the desktop app:
 │   ├── main.cpp  hello.c  app.py  Main.java  broken.cpp (intentional error)
 │   └── .aetherconfig.json     ← flags + the default "Hello output" test case
 │
-├── tests/                     ← Vitest: errorParser.test.ts · webSimulator.test.ts
+├── tests/                     ← Vitest: errorParser.test.ts · browserRunner.test.ts
 └── scripts/smoke.mjs          ← real-compiler integration check (no Electron needed)
 ```
 
@@ -309,12 +309,12 @@ Phase 1 + Error Parser + Error Lens hook are complete, runnable code in this rep
 | Zustand store | `src/store/useIdeStore.ts` | tabs/dirty/autosave, diagnostics merge-per-file, build→run orchestration, interactive stream subscription, session persistence, config save debounce |
 | Monaco editor | `src/components/EditorPane.tsx` | custom dark/contrast themes, markers + glyph decorations, `revealLineInCenter` jumps, Ctrl+S / Ctrl+Shift+B / Ctrl+Enter commands, ligatures, UTF-8 |
 | Bottom panel | `src/components/BottomPanel.tsx`, `src/components/TestLens.tsx` | Problems / Build Output / Console(+live stdin) / Test Cases with diff columns |
-| Browser preview | `src/services/bridge.ts`, `webAdapter.ts`, `webSimulator.ts` | same `AetherApi` in-memory; clearly labelled demo simulator |
+| Browser workspace | `src/services/bridge.ts`, `webAdapter.ts`, `pythonRunner.ts`, `browserRunner.ts` | same `AetherApi` over localStorage; real CPython via Pyodide; C/C++/Java literal-output runner in-browser (native toolchains in desktop) |
 
 ### Verification performed on this codebase
 - `npm run typecheck` — renderer + electron both clean under `strict`.
 - `npm test` — 18 Vitest tests: parser formats (gcc/javac/Python, dedupe, linker), diff semantics,
-  and demo-project parity of the web simulator.
+  and browser-runner parity with the starter project.
 - `npm run build` — full production build (renderer `dist/` + `dist-electron/`).
 - `npm run smoke` — real-compiler integration: g++ build/run, Test-Lens pass+fail with diff,
   gcc error → `broken.cpp:5` diagnostic, Python traceback → `app.py:2` diagnostic, stdin piping.
