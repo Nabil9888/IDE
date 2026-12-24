@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "AetherIDE-Demo",
+  "activeLanguage": "cpp",
+  "entryFile": "main.cpp",
+  "compilerFlags": {
+    "c": ["-std=c11", "-Wall", "-Wextra"],
+    "cpp": ["-std=c++17", "-Wall", "-Wextra"],
+    "java": [],
+    "python": []
+  },
+  "defaultTestCases": [
+    {
+      "id": "tc-demo-hello",
+      "name": "Hello output",
+      "stdin": "",
+      "expectedStdout": "Hello, AetherIDE!\nSum: 5\n",
+      "expectedExitCode": 0
+    },
+    {
+      "id": "tc-demo-empty",
+      "name": "Empty output (edit me)",
+      "stdin": "",
+      "expectedStdout": "",
+      "expectedExitCode": 0
+    }
+  ],
+  "runTimeoutMs": 5000,
+  "buildTimeoutMs": 30000
+}

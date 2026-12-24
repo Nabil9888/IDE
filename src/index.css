@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: Inter, ui-sans-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Slim scrollbars that match every theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 152, 179, 0.45) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(139, 152, 179, 0.4);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Error Lens: glyph-margin marker next to lines with diagnostics */
+.aether-error-glyph {
+  background: #ef4444;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 5px 0 0 5px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+.aether-warning-glyph {
+  background: #f59e0b;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 5px 0 0 5px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+/* Monaco inherits the editor font stack incl. ligatures */
+.monaco-editor,
+.monaco-editor .margin,
+.monaco-editor .view-lines {
+  font-family: inherit;
+}
+
+@keyframes aether-pulse-run {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.aether-running {
+  animation: aether-pulse-run 1.1s ease-in-out infinite;
+}
+
+@keyframes aether-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.aether-overlay {
+  animation: aether-slide-down 120ms ease-out;
+}

@@ -1,0 +1,38 @@
+appId: com.aetheride.app
+productName: AetherIDE
+copyright: Copyright © 2026 AetherIDE contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+
+asar: true
+
+win:
+  target:
+    - nsis
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+  artifactName: ${productName}-${version}.${ext}
+
+linux:
+  category: Development
+  target:
+    - AppImage
+  artifactName: ${productName}-${version}.${ext}
+  maintainer: AetherIDE contributors
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
