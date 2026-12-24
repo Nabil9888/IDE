@@ -1,12 +1,3 @@
-/**
- * AetherIDE — Electron main process.
- *
- * Responsibilities: window lifecycle, secure IPC handlers, and delegation to
- * the file-system / toolchain / process-runner services. No UI logic here,
- * no rendering — the renderer talks to this process exclusively through the
- * preload bridge (`window.aether`).
- */
-
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { IPC } from './ipcChannels';
@@ -57,7 +48,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, // renderer cannot touch Node/IPC directly
+      contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
@@ -65,7 +56,6 @@ function createWindow(): void {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // Open external links in the OS browser, never new Electron windows.
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -73,7 +63,6 @@ function createWindow(): void {
   if (isDev) {
     const devUrl = process.env.VITE_DEV_SERVER_URL ?? 'http://127.0.0.1:5173';
     void mainWindow.loadURL(devUrl);
-    // mainWindow.webContents.openDevTools();
   } else {
     void mainWindow.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
   }
@@ -83,9 +72,6 @@ function createWindow(): void {
   });
 }
 
-// ---------------------------------------------------------------------------
-// IPC handlers
-// ---------------------------------------------------------------------------
 
 function registerHandlers(): void {
   ipcMain.handle(IPC.selectFolder, async () => {
@@ -110,8 +96,6 @@ function registerHandlers(): void {
       ),
   );
 
-  // Mutating operations carry the workspace root so the main process — not
-  // the renderer — enforces the "stay inside the workspace" invariant.
   ipcMain.handle(IPC.createFile, (_e, workspaceRoot: string, filePath: string) =>
     createEmptyFile(workspaceRoot, filePath),
   );
@@ -163,9 +147,6 @@ function registerHandlers(): void {
   ipcMain.handle(IPC.killRun, (_e, runId: string) => killInteractiveRun(runId));
 }
 
-// ---------------------------------------------------------------------------
-// App lifecycle
-// ---------------------------------------------------------------------------
 
 app.whenReady().then(() => {
   registerHandlers();

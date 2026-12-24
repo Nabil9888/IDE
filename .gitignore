@@ -5,7 +5,6 @@ release/
 .aether/
 *.log
 
-# Build artefacts produced by the IDE itself
 build/
 __pycache__/
 *.exe

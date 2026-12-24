@@ -8,8 +8,6 @@ import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
 import App from './App';
 import './index.css';
 
-// Bundle Monaco workers locally (no CDN dependency — works offline and
-// under Electron's file:// protocol).
 self.MonacoEnvironment = {
   getWorker(_workerId: string, label: string): Worker {
     if (label === 'json') return new JsonWorker();

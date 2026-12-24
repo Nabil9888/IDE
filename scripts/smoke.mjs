@@ -1,12 +1,3 @@
-/**
- * Integration smoke test for the Electron main-process pipeline.
- *
- * Requires `npm run build:electron` first. Uses the real system compilers
- * (gcc/g++/python3 when present) to prove: compile -> run -> test-case diff
- * -> structured diagnostics, end to end, without launching Electron.
- *
- *   npm run build:electron && npm run smoke
- */
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +16,6 @@ function check(label, cond, extra = '') {
 
 const ws = await fs.mkdtemp(path.join(os.tmpdir(), 'aether-smoke-'));
 try {
-  // --- C++ happy path + test lens -------------------------------------------
   const cppPath = path.join(ws, 'main.cpp');
   await fs.writeFile(cppPath, [
     '#include <iostream>',
@@ -61,7 +51,6 @@ try {
     results[1].diff.some((l) => l.type === 'delete') && results[1].diff.some((l) => l.type === 'insert'),
   );
 
-  // --- C++ broken path -> structured diagnostics ----------------------------
   const brokenPath = path.join(ws, 'broken.cpp');
   await fs.writeFile(brokenPath, [
     '#include <iostream>',
@@ -81,7 +70,6 @@ try {
     badBuild.diagnostics.map((d) => `${d.fileName}:${d.line}:${d.column} ${d.message}`).join(' | '),
   );
 
-  // --- Python runtime error -> traceback diagnostics ------------------------
   const pyPath = path.join(ws, 'app.py');
   await fs.writeFile(pyPath, 'print("start")\nprint(1 / 0)\n');
   const pyRun = await runner.runFile({ filePath: pyPath, workspaceRoot: ws, stdin: '' });
@@ -92,13 +80,11 @@ try {
     pyRun.diagnostics.map((d) => d.message).join(' | '),
   );
 
-  // --- stdin piping ----------------------------------------------------------
   const echoPath = path.join(ws, 'echo.py');
   await fs.writeFile(echoPath, 'a = int(input())\nb = int(input())\nprint(a + b)\n');
   const echoRun = await runner.runFile({ filePath: echoPath, workspaceRoot: ws, stdin: '40\n2\n' });
   check('stdin is piped to the program', echoRun.stdout.trim() === '42', JSON.stringify(echoRun.stdout));
 
-  // --- parser unit spot-check via built module ------------------------------
   const parsed = parser.parseDiagnostics('Main.java:10: error: cannot find symbol', 'java', '/ws/Main.java');
   check('javac line parsed by built module', parsed.length === 1 && parsed[0].line === 10);
 } finally {

@@ -51,16 +51,12 @@ export default function App() {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
 
-  // Auto-dismiss toast after 6s.
   useEffect(() => {
     if (!statusMessage) return;
     const t = setTimeout(clearStatus, 6000);
     return () => clearTimeout(t);
   }, [statusMessage, clearStatus]);
 
-  // Global shortcuts. Capture phase so Ctrl+P wins over Monaco's own
-  // quick-open; events originating inside Monaco are left to the editor's
-  // own command bindings (save/build/run) to avoid double-execution.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const state = useIdeStore.getState();

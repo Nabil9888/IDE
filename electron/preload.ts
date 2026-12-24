@@ -1,11 +1,3 @@
-/**
- * Preload bridge — the ONLY surface the renderer can reach.
- *
- * `contextIsolation: true` + `nodeIntegration: false` + `sandbox: true`:
- * the renderer gets this typed `window.aether` object and nothing else
- * (no Node, no IPC primitives, no fs).
- */
-
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from './ipcChannels';
 import type { AetherApi, RunStreamEvent } from '../shared/types';

@@ -1,21 +1,8 @@
 #!/usr/bin/env bash
-# Build a single-file Windows executable: release/AetherIDE.exe (~13 MB).
-#
-# How it works: scripts/windows-launcher.c is cross-compiled to a native
-# Windows x86_64 PE with `zig cc` (Zig is fetched from PyPI as the `ziglang`
-# wheel — no Wine/MinGW needed). The packaged Electron app (app.asar) is
-# appended to the launcher. On the user's Windows machine, first run
-# downloads the official Electron win32-x64 runtime from GitHub to
-# %LOCALAPPDATA%\Programs\AetherIDE and launches the app from there;
-# later runs just refresh app.asar from the exe and launch instantly.
-# Updating the app = replacing this one .exe file.
-#
-# Equivalent standard path (when GitHub release downloads are reachable):
-#   npm run dist   # electron-builder NSIS installer
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ELECTRON_VERSION="32.3.3"   # must match `electron` in package.json
+ELECTRON_VERSION="32.3.3"
 ZIG_VERSION="0.17.1"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

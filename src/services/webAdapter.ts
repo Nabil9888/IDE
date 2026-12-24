@@ -1,15 +1,3 @@
-/**
- * `AetherApi` implementation for the browser build (no Electron preload).
- *
- * It implements the identical contract over a workspace persisted to
- * localStorage, so the IDE is fully functional in a browser:
- *  - Python executes on a real CPython (Pyodide/WASM) — see pythonRunner.ts
- *  - C / C++ / Java use the lightweight literal-output runner in
- *    browserRunner.ts (a browser cannot spawn gcc/javac; the desktop app
- *    runs the native toolchains)
- * Paths from older sessions under the legacy root are migrated transparently.
- */
-
 import type {
   AetherApi,
   BuildTask,
@@ -103,7 +91,6 @@ Things to try:
 const STORAGE_KEY = 'aether-workspace-v2';
 const LEGACY_STORAGE_KEY = 'aether-web-workspace-v1';
 
-/** Map any legacy-root path onto the current workspace root. */
 function migratePath(p: string): string {
   const unix = p.replace(/\\/g, '/');
   if (unix === LEGACY_ROOT || unix.startsWith(LEGACY_ROOT + '/')) {
@@ -123,7 +110,6 @@ function loadStarterFiles(): Record<string, string> {
       if (Object.keys(migrated).length) return { ...STARTER_FILES, ...migrated };
     }
   } catch {
-    /* storage unavailable — in-memory only */
   }
   return { ...STARTER_FILES };
 }
@@ -132,7 +118,6 @@ function persist(files: Record<string, string>): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
   } catch {
-    /* ignore */
   }
 }
 
@@ -204,7 +189,6 @@ export function createWebAdapter(): AetherApi {
     const startedAt = Date.now();
     const language = languageForPath(req.filePath);
 
-    // Python: real CPython compile() check when Pyodide is reachable.
     let sim: { ok: boolean; rawText: string } | null = null;
     if (language === 'python') {
       sim = await checkPythonSyntaxInBrowser(content, baseOf(req.filePath));
@@ -238,7 +222,6 @@ export function createWebAdapter(): AetherApi {
     const startedAt = Date.now();
     const language = languageForPath(req.filePath);
 
-    // Python: execute on real CPython (Pyodide) when available.
     if (language === 'python') {
       const pyRun = await runPythonInBrowser(content, req.stdin ?? '', baseOf(req.filePath));
       if (pyRun) {
@@ -418,7 +401,6 @@ export function createWebAdapter(): AetherApi {
     async startRun(req: StartRunRequest) {
       const runId = req.runId ?? `run-web-${Date.now()}`;
       const exec = await runInternal(req);
-      // Replay output as stream events so the Console feels identical.
       queueMicrotask(() => {
         if (exec.stdout) emit({ runId, type: 'stdout', data: exec.stdout });
         if (exec.stderr) emit({ runId, type: 'stderr', data: exec.stderr });

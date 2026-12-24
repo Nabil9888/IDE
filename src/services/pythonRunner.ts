@@ -1,17 +1,3 @@
-/**
- * Real CPython execution in the browser via Pyodide (WASM).
- *
- * Used only by the browser adapter when there is no Electron main process to
- * spawn a local `python3`. The first Python run downloads the Pyodide
- * runtime from the jsDelivr CDN (~10 MB, then cached by the browser); every
- * failure path returns `null` so the caller can fall back gracefully.
- *
- * User code runs under a small harness that redirects stdin/stdout/stderr
- * in Python itself — no reliance on Pyodide's stdin host API — and formats
- * tracebacks with the standard `traceback` module, which the shared error
- * parser already understands.
- */
-
 const PYODIDE_VERSION = 'v0.26.4';
 const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
 
@@ -48,7 +34,7 @@ export function loadPyodideRuntime(): Promise<PyodideInstance | null> {
         if (!w.loadPyodide) return null;
         return await w.loadPyodide({ indexURL: PYODIDE_INDEX_URL });
       } catch {
-        instancePromise = null; // allow a later retry
+        instancePromise = null;
         return null;
       }
     })();
@@ -93,7 +79,6 @@ export interface PythonRunResult {
   exitCode: number;
 }
 
-/** Execute Python source with piped stdin. Returns null when Pyodide is unavailable. */
 export async function runPythonInBrowser(
   content: string,
   stdin: string,
@@ -117,7 +102,6 @@ export async function runPythonInBrowser(
   }
 }
 
-/** Real `compile()` syntax check. Returns {ok, rawText} or null when unavailable. */
 export async function checkPythonSyntaxInBrowser(
   content: string,
   fileName: string,

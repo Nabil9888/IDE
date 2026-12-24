@@ -1,25 +1,3 @@
-/*
- * AetherIDE single-file Windows launcher.
- *
- * One .exe that carries the packaged app (app.asar) appended after the PE
- * image, followed by a 32-byte trailer:
- *     char   marker[16]       "AETHERIDE_ASAR1\0"
- *     uint64 payloadSize      size of the appended app.asar
- *     uint64 payloadOffset    file offset where app.asar starts
- *
- * First run (needs internet once):
- *   - downloads the official Electron win32-x64 runtime zip from GitHub
- *     via PowerShell (Invoke-WebRequest) and extracts it to
- *     %LOCALAPPDATA%\Programs\AetherIDE, renaming electron.exe -> AetherIDE.exe
- * Every run:
- *   - extracts the embedded app.asar to <install>\resources\app.asar
- *     (so updating = replacing this one .exe file)
- *   - launches AetherIDE.exe from the install directory
- *
- * Build (see scripts/build-single-exe.sh):
- *   zig cc -target x86_64-windows-gnu -O2 windows-launcher.c -o launcher.exe
- *   cat launcher.exe app.asar > AetherIDE.exe  (+ 32-byte trailer appended)
- */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdint.h>
@@ -42,7 +20,6 @@ static int file_exists(const char *path) {
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-/* mkdir -p for a Windows path (backslashes). */
 static void make_dirs(char *path) {
     size_t len = strlen(path);
     for (size_t i = 1; i < len; i++) {
@@ -112,7 +89,6 @@ static void ensure_runtime(const char *install_dir, const char *exe_path) {
     }
 }
 
-/* Extract the appended app.asar payload from this executable. */
 static void extract_payload(const char *self_path, const char *dest_asar) {
     HANDLE h = CreateFileA(self_path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -133,7 +109,7 @@ static void extract_payload(const char *self_path, const char *dest_asar) {
     if (memcmp(trailer, MARKER, 16) != 0) { CloseHandle(h); die("executable payload marker not found."); }
 
     uint64_t payload_size = 0, payload_offset = 0;
-    memcpy(&payload_size, trailer + 16, 8);   /* little-endian hosts (x86_64) */
+    memcpy(&payload_size, trailer + 16, 8);
     memcpy(&payload_offset, trailer + 24, 8);
     if (payload_offset + payload_size + 32 != (uint64_t)size.QuadPart) {
         CloseHandle(h);

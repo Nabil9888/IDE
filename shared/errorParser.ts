@@ -1,27 +1,3 @@
-/**
- * AetherIDE — Regex Error Parser Engine.
- *
- * Converts raw, human-oriented compiler/runtime output into structured
- * `Diagnostic` objects that drive the Problems panel and Monaco squigglies.
- *
- * Pure module (no Node/DOM imports): used by the Electron main process after
- * every compile/run, by the browser-preview adapter, and unit-tested directly.
- *
- * Handled formats
- * ---------------
- * gcc / g++   main.cpp:14:5: error: 'x' was not declared in this scope [-fpermissive]
- *             main.cpp:14: error: ...
- *             /usr/bin/ld: /tmp/ccAb12.o: in function `main': undefined reference to `foo'
- * javac       Main.java:10: error: cannot find symbol
- *             Main.java:10: warning: [deprecation] ...
- *             error: class Foo is public, should be declared in a file named Foo.java
- * Python      Traceback (most recent call last):
- *               File "app.py", line 7, in <module>
- *                 print(1/0)
- *             ZeroDivisionError: division by zero
- *             SyntaxError blocks with a caret line underneath the bad code.
- */
-
 import type {
   Diagnostic,
   DiagnosticSeverity,
@@ -45,7 +21,6 @@ function normalizeSeverity(raw: string | undefined, fallback: DiagnosticSeverity
   return fallback;
 }
 
-/** Basename that still resolves against open editor tabs. */
 function baseName(p: string): string {
   const parts = p.split(/[\\/]/);
   return parts[parts.length - 1] || p;
@@ -63,11 +38,7 @@ function dedupe(diagnostics: Diagnostic[]): Diagnostic[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// gcc / g++
-// ---------------------------------------------------------------------------
 
-// main.cpp:14:5: error: message   |   main.cpp:14: error: message
 const GCC_LINE =
   /^(.+?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note|info)?\s*:?\s+(.+)$/;
 
@@ -86,11 +57,8 @@ export function parseGccLike(
     if (!line) continue;
 
     const m = line.match(GCC_LINE);
-    // Require an explicit severity word so prose containing "file:12:" (make
-    // output, logs) is not mistaken for a compiler diagnostic.
     if (m && m[4]) {
       const fileRef = m[1].trim();
-      // Location-less linker lines and `collect2:` noise are handled below.
       if (/^(collect2|ld|as)$/.test(fileRef)) continue;
       let message = m[5].trim();
       let code: string | undefined;
@@ -121,8 +89,6 @@ export function parseGccLike(
       continue;
     }
 
-    // Linker errors have no source location, e.g.
-    //   /usr/bin/ld: main.o: in function `main': undefined reference to `helper'
     if (/undefined reference to/.test(line) || /cannot find -l/.test(line)) {
       const ref = line.match(/undefined reference to [`']([^']+)/)?.[1];
       diagnostics.push({
@@ -142,12 +108,7 @@ export function parseGccLike(
   return dedupe(diagnostics);
 }
 
-// ---------------------------------------------------------------------------
-// javac
-// ---------------------------------------------------------------------------
 
-// Main.java:10: error: cannot find symbol
-// Main.java:10: warning: [deprecation] old() in X has been deprecated
 const JAVAC_LINE = /^(.+?\.java):(\d+)(?::(\d+))?:\s*(error|warning|note|info)\s*:\s*(.+)$/;
 
 export function parseJavac(
@@ -160,7 +121,6 @@ export function parseJavac(
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    // Caret pointer lines ("    ^") belong to the previous diagnostic.
     if (/^\^+$/.test(line)) continue;
 
     const m = line.match(JAVAC_LINE);
@@ -187,8 +147,6 @@ export function parseJavac(
       continue;
     }
 
-    // Location-less javac errors, e.g.
-    //   error: class Foo is public, should be declared in a file named Foo.java
     if (/^error\s*:/.test(line) || /^warning\s*:/.test(line)) {
       diagnostics.push({
         id: makeId(fallbackFile ?? '', 1, 1, line),
@@ -207,13 +165,8 @@ export function parseJavac(
   return dedupe(diagnostics);
 }
 
-// ---------------------------------------------------------------------------
-// Python tracebacks
-// ---------------------------------------------------------------------------
 
-//   File "app.py", line 7, in <module>
 const PY_FRAME = /File "([^"]+)", line (\d+)(?:, in (.+))?/;
-// ValueError: invalid literal for int() ...
 const PY_EXCEPTION = /^([A-Za-z_][\w.]*?(?:Error|Exception|Warning|Interrupt|Exit|Failure|Timeout|NotFound|KeyError|IndexError|AssertionError))\s*:\s*(.*)$/;
 const PY_PLAIN_EXCEPTION = /^([A-Z][A-Za-z]*(?:Error|Exception|Warning))\b\s*(?::\s*(.*))?$/;
 
@@ -251,8 +204,6 @@ export function parsePython(
           ? `${workspaceRoot.replace(/[\\/]+$/, '')}/${fileRef.replace(/^\.\//, '')}`
           : fileRef;
 
-      // Prefer the deepest frame that belongs to user code (last frame whose
-      // file is not a stdlib path); fall back to the final frame recorded.
       const userFrame = [...frames]
         .reverse()
         .find((f) => !/site-packages|lib\/python|dist-packages/.test(f.file.replace(/\\/g, '/')));
@@ -275,14 +226,12 @@ export function parsePython(
         raw: lines.slice(Math.max(0, i - 2), i + 1).join('\n'),
       });
 
-      // A traceback exception terminates one chain; reset for the next.
       frameFile = undefined;
       frameLine = undefined;
       frames.length = 0;
     }
   }
 
-  // Lone `file.py:line: message` style lines (e.g. from logging / pytest -q).
   if (diagnostics.length === 0) {
     for (const rawLine of lines) {
       const m = rawLine.trim().match(/^(.+?\.py):(\d+):\s*(.+)$/);
@@ -305,9 +254,6 @@ export function parsePython(
   return dedupe(diagnostics);
 }
 
-// ---------------------------------------------------------------------------
-// Dispatcher
-// ---------------------------------------------------------------------------
 
 export function parseDiagnostics(
   text: string,
@@ -326,7 +272,6 @@ export function parseDiagnostics(
     case 'python':
       return parsePython(text, fallbackFile, workspaceRoot);
     default:
-      // Unknown language: try gcc shape, then javac, then python.
       return [
         ...parseGccLike(text, 'gcc', fallbackFile, workspaceRoot),
         ...parseJavac(text, fallbackFile, workspaceRoot),
