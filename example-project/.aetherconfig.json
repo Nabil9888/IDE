@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "AetherIDE-Demo",
+  "name": "AetherIDE-Example",
   "activeLanguage": "cpp",
   "entryFile": "main.cpp",
   "compilerFlags": {

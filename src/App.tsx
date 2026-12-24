@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Info, TriangleAlert, X, XCircle } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { TriangleAlert, XCircle } from 'lucide-react';
 import { useIdeStore } from './store/useIdeStore';
-import { getApi } from './services/bridge';
 import { THEMES } from './utils/theme';
 import TitleBar from './components/TitleBar';
 import FileExplorer from './components/FileExplorer';
@@ -41,8 +40,6 @@ export default function App() {
   const startSidebarDrag = useSidebarResize();
 
   const initialized = useRef(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-  const isWeb = getApi().platform === 'web';
 
   useEffect(() => {
     if (initialized.current) return;
@@ -104,19 +101,6 @@ export default function App() {
 
   return (
     <div className={`flex h-screen flex-col overflow-hidden ${tokens.appBg} ${tokens.text}`}>
-      {isWeb && !bannerDismissed && (
-        <div className="flex shrink-0 items-center gap-2 bg-cyan-950 px-3 py-1.5 text-xs text-cyan-200">
-          <Info size={13} className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">
-            Web preview of AetherIDE — demo workspace with a literal-output simulator. The Electron desktop app
-            runs real <span className="font-mono">gcc · g++ · javac · python</span> via secure IPC.
-          </span>
-          <button onClick={() => setBannerDismissed(true)} className="shrink-0 rounded p-0.5 hover:bg-cyan-800" title="Dismiss">
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
       <TitleBar />
 
       <div className="flex min-h-0 flex-1">

@@ -4,7 +4,7 @@
  * Owns: workspace + file tree, editor tabs, diagnostics, build/run state,
  * console lines, test cases/results, bottom-panel + sidebar layout, and
  * user settings. All platform work goes through `getApi()` (Electron IPC in
- * the desktop app, in-memory adapter in the browser preview) — the store
+ * the desktop app, persistent browser-workspace adapter in the browser) — the store
  * never touches Node, Electron or the filesystem directly.
  */
 
@@ -380,7 +380,7 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
       }
     }
     if (api.platform === 'web') {
-      await get().openFolder(); // activates the demo workspace in the browser
+      await get().openFolder(); // activates the browser workspace
     }
   },
 

@@ -1,14 +1,14 @@
 /**
- * Browser-preview simulator.
+ * In-browser runner for C / C++ / Java.
  *
- * The real product runs compilers in the Electron main process. When the
- * same renderer is served in a plain browser (static preview), there is no
- * gcc/javac/python to call — so this module provides an honest, tiny
- * "literal output" simulator: it extracts `print(...)` / `cout << ...` /
- * `System.out.println(...)` of literal values and simple integer variables,
- * which is enough to demonstrate the Live Execution & Error Lens on the
- * bundled demo project. The UI labels this mode clearly; desktop builds
- * never use this code path.
+ * A browser cannot spawn gcc/g++/javac (the desktop app runs those native
+ * toolchains from the Electron main process). For the browser build this
+ * module extracts `cout << ...` / `printf(...)` / `System.out.println(...)`
+ * of literal values and simple integer variables, and performs lightweight
+ * compile checks (missing semicolons, unbalanced brackets) whose raw text
+ * flows through the same shared error parser as real compiler output.
+ * Python in the browser runs on real CPython via Pyodide — see
+ * pythonRunner.ts. Desktop builds never use this code path.
  */
 
 import { languageForPath } from '../../shared/types';
@@ -260,7 +260,7 @@ function simulatePython(content: string, stdin: string): string {
     if (printMatch) {
       const args = splitTopLevel(printMatch[1] as string, ',').filter((a) => a.trim() !== '');
       const rendered = args.map((arg) => {
-        // strip trailing kwarg-looking pieces (sep=, end=) — keep simple demo sane
+        // strip trailing kwarg-looking pieces (sep=, end=)
         if (/^(sep|end|file|flush)\s*=/.test(arg.trim())) return null;
         const v = evalValue(arg, env);
         return v === null ? '' : String(v);

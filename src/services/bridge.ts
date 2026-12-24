@@ -6,7 +6,7 @@ let cached: AetherApi | null = null;
 /**
  * Single access point to the platform API. Inside Electron this returns the
  * preload-exposed `window.aether`; in a plain browser it returns the
- * in-memory demo adapter. Components must never touch `window.aether`
+ * persistent browser-workspace adapter. Components must never touch `window.aether`
  * or Node/Electron APIs directly.
  */
 export function getApi(): AetherApi {

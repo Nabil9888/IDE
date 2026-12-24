@@ -65,8 +65,8 @@ export default function StatusBar() {
       )}
       <div className="ml-auto flex items-center gap-3">
         {isWeb ? (
-          <span className="text-cyan-400" title="Browser preview — desktop app runs real gcc/g++/javac/python">
-            web preview · demo toolchain
+          <span className="text-cyan-400" title="Python runs in-browser via Pyodide; the desktop app adds gcc/g++/javac">
+            browser workspace · CPython (Pyodide)
           </span>
         ) : toolchain ? (
           <span className="flex items-center gap-2">

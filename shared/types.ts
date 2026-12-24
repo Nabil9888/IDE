@@ -352,8 +352,8 @@ export interface AetherApi {
   platform: 'electron' | 'web';
   /** Open a folder dialog (Electron) or activate the demo workspace (web). */
   selectFolder(): Promise<string | null>;
-  /** Workspace root used by the web adapter's demo project. */
-  demoRoot?: string;
+  /** Workspace root used by the browser adapter. */
+  defaultWorkspaceRoot?: string;
   readDir(dirPath: string): Promise<FileNode[]>;
   /** Flat recursive listing for the Quick-Open switcher. Ignores heavy dirs. */
   listFiles(root: string): Promise<string[]>;

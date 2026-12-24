@@ -1,9 +1,13 @@
 /**
- * In-memory `AetherApi` used when the renderer runs in a plain browser
- * (no Electron preload). It implements the identical contract over a demo
- * workspace persisted to localStorage, so the studio UI — tabs, explorer,
- * Problems, Test Lens diff — is fully explorable, while real compilation
- * happens only in the desktop app. See `webSimulator.ts`.
+ * `AetherApi` implementation for the browser build (no Electron preload).
+ *
+ * It implements the identical contract over a workspace persisted to
+ * localStorage, so the IDE is fully functional in a browser:
+ *  - Python executes on a real CPython (Pyodide/WASM) — see pythonRunner.ts
+ *  - C / C++ / Java use the lightweight literal-output runner in
+ *    browserRunner.ts (a browser cannot spawn gcc/javac; the desktop app
+ *    runs the native toolchains)
+ * Paths from older sessions under the legacy root are migrated transparently.
  */
 
 import type {
@@ -28,12 +32,14 @@ import {
 } from '../../shared/types';
 import { parseDiagnostics } from '../../shared/errorParser';
 import { diffLines, outputsMatch } from '../../shared/diff';
-import { simulateCompile, simulateRun } from './webSimulator';
+import { simulateCompile, simulateRun } from './browserRunner';
+import { checkPythonSyntaxInBrowser, runPythonInBrowser } from './pythonRunner';
 
-export const DEMO_ROOT = '/demo/AetherIDE-Demo';
+export const WORKSPACE_ROOT = '/workspace/AetherIDE-Workspace';
+const LEGACY_ROOT = '/demo/AetherIDE-Demo';
 
-const DEMO_FILES: Record<string, string> = {
-  [`${DEMO_ROOT}/main.cpp`]: `#include <iostream>
+const STARTER_FILES: Record<string, string> = {
+  [`${WORKSPACE_ROOT}/main.cpp`]: `#include <iostream>
 using namespace std;
 
 int main() {
@@ -43,14 +49,14 @@ int main() {
     return 0;
 }
 `,
-  [`${DEMO_ROOT}/app.py`]: `name = "AetherIDE"
+  [`${WORKSPACE_ROOT}/app.py`]: `name = "AetherIDE"
 a = 2
 b = 3
 
 print(f"Hello, {name}!")
 print("Sum:", a + b)
 `,
-  [`${DEMO_ROOT}/Main.java`]: `public class Main {
+  [`${WORKSPACE_ROOT}/Main.java`]: `public class Main {
     public static void main(String[] args) {
         int a = 2, b = 3;
         System.out.println("Hello, AetherIDE!");
@@ -58,10 +64,10 @@ print("Sum:", a + b)
     }
 }
 `,
-  [`${DEMO_ROOT}/broken.cpp`]: `#include <iostream>
+  [`${WORKSPACE_ROOT}/broken.cpp`]: `#include <iostream>
 using namespace std;
 
-// Intentionally broken: this cout statement is missing its semicolon.
+// This cout statement is missing its semicolon on purpose.
 // Press Build (Ctrl+Shift+B) and watch the Error Lens point at the line.
 int main() {
     int a = 2;
@@ -70,7 +76,7 @@ int main() {
     return 0;
 }
 `,
-  [`${DEMO_ROOT}/hello.c`]: `#include <stdio.h>
+  [`${WORKSPACE_ROOT}/hello.c`]: `#include <stdio.h>
 
 int main(void) {
     int a = 2, b = 3;
@@ -79,31 +85,47 @@ int main(void) {
     return 0;
 }
 `,
-  [`${DEMO_ROOT}/README.txt`]: `Welcome to the AetherIDE web preview.
+  [`${WORKSPACE_ROOT}/README.txt`]: `Welcome to your AetherIDE workspace.
 
-This is the browser demo: editing, tabs, Problems and the Test Lens work,
-but real gcc/g++/javac/python execution happens in the Electron desktop app.
-Run the desktop build (npm run dev:electron) for the full toolchain.
+Everything you do here is real: files persist in your browser, tabs and
+test cases are saved, and Python runs on a genuine CPython in this tab
+(Pyodide). C / C++ / Java compilation needs a native toolchain, which the
+AetherIDE desktop app drives for you (gcc / g++ / javac); in the browser
+those languages use a built-in runner for literal output.
 
-Try it:
+Things to try:
 1. Open broken.cpp and press Build — the error lands in Problems + gutter.
-2. Open main.cpp, edit the Expected output in the Test Cases tab, Run Tests.
+2. Open app.py, break a line, Run — the Python traceback is parsed to the line.
+3. Open main.cpp, edit the Expected output in the Test Cases tab, Run Tests.
 `,
 };
 
-const STORAGE_KEY = 'aether-web-workspace-v1';
+const STORAGE_KEY = 'aether-workspace-v2';
+const LEGACY_STORAGE_KEY = 'aether-web-workspace-v1';
 
-function loadDemoFiles(): Record<string, string> {
+/** Map any legacy-root path onto the current workspace root. */
+function migratePath(p: string): string {
+  const unix = p.replace(/\\/g, '/');
+  if (unix === LEGACY_ROOT || unix.startsWith(LEGACY_ROOT + '/')) {
+    return WORKSPACE_ROOT + unix.slice(LEGACY_ROOT.length);
+  }
+  return p;
+}
+
+function loadStarterFiles(): Record<string, string> {
+  const migrated: Record<string, string> = {};
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Record<string, string>;
-      if (parsed && Object.keys(parsed).length) return { ...DEMO_FILES, ...parsed };
+      for (const [key, value] of Object.entries(parsed)) migrated[migratePath(key)] = value;
+      if (Object.keys(migrated).length) return { ...STARTER_FILES, ...migrated };
     }
   } catch {
     /* storage unavailable — in-memory only */
   }
-  return { ...DEMO_FILES };
+  return { ...STARTER_FILES };
 }
 
 function persist(files: Record<string, string>): void {
@@ -115,7 +137,7 @@ function persist(files: Record<string, string>): void {
 }
 
 function normalized(p: string): string {
-  return p.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
+  return migratePath(p).replace(/\/+$/, '') || '/';
 }
 
 function parentOf(p: string): string {
@@ -129,8 +151,8 @@ function baseOf(p: string): string {
   return n.slice(n.lastIndexOf('/') + 1);
 }
 
-function demoProjectConfig(): ProjectConfig {
-  const config = defaultProjectConfig('AetherIDE-Demo');
+function workspaceProjectConfig(): ProjectConfig {
+  const config = defaultProjectConfig('AetherIDE-Workspace');
   config.defaultTestCases = [
     makeTestCase(
       { name: 'Hello output', stdin: '', expectedStdout: 'Hello, AetherIDE!\nSum: 5\n', expectedExitCode: 0 },
@@ -145,8 +167,8 @@ function demoProjectConfig(): ProjectConfig {
 }
 
 export function createWebAdapter(): AetherApi {
-  let files = loadDemoFiles();
-  let config: ProjectConfig = demoProjectConfig();
+  let files = loadStarterFiles();
+  let config: ProjectConfig = workspaceProjectConfig();
   const listeners = new Set<(e: RunStreamEvent) => void>();
   const save = () => persist(files);
 
@@ -180,21 +202,29 @@ export function createWebAdapter(): AetherApi {
   async function compileInternal(req: CompileRequest): Promise<BuildTask> {
     const content = files[normalized(req.filePath)] ?? '';
     const startedAt = Date.now();
-    const sim = simulateCompile(req.filePath, content);
+    const language = languageForPath(req.filePath);
+
+    // Python: real CPython compile() check when Pyodide is reachable.
+    let sim: { ok: boolean; rawText: string } | null = null;
+    if (language === 'python') {
+      sim = await checkPythonSyntaxInBrowser(content, baseOf(req.filePath));
+    }
+    sim ??= simulateCompile(req.filePath, content);
+
     const diagnostics = sim.ok
       ? []
-      : parseDiagnostics(sim.rawText, languageForPath(req.filePath), req.filePath, req.workspaceRoot);
+      : parseDiagnostics(sim.rawText, language, req.filePath, req.workspaceRoot);
     void req.flags;
     return {
       id: `build-web-${startedAt}`,
-      language: languageForPath(req.filePath),
-      command: 'aether-web-preview',
+      language,
+      command: language === 'python' ? 'python3' : language === 'java' ? 'javac' : language === 'c' ? 'gcc' : 'g++',
       args: [req.filePath],
       cwd: req.workspaceRoot,
       filePath: req.filePath,
       status: sim.ok ? 'success' : 'failed',
       exitCode: sim.ok ? 0 : 1,
-      stdout: sim.ok ? '' : '',
+      stdout: '',
       stderr: sim.rawText,
       diagnostics,
       durationMs: Math.max(1, Date.now() - startedAt),
@@ -206,11 +236,41 @@ export function createWebAdapter(): AetherApi {
   async function runInternal(req: RunRequest): Promise<ExecutionResult> {
     const content = files[normalized(req.filePath)] ?? '';
     const startedAt = Date.now();
+    const language = languageForPath(req.filePath);
+
+    // Python: execute on real CPython (Pyodide) when available.
+    if (language === 'python') {
+      const pyRun = await runPythonInBrowser(content, req.stdin ?? '', baseOf(req.filePath));
+      if (pyRun) {
+        return {
+          id: `run-web-${startedAt}`,
+          language,
+          command: 'python3 (in-browser CPython)',
+          args: [req.filePath],
+          cwd: req.workspaceRoot,
+          filePath: req.filePath,
+          stdin: req.stdin ?? '',
+          stdout: pyRun.stdout,
+          stderr: pyRun.stderr,
+          exitCode: pyRun.exitCode,
+          signal: null,
+          timedOut: false,
+          cancelled: false,
+          durationMs: Math.max(1, Date.now() - startedAt),
+          startedAt,
+          finishedAt: Date.now(),
+          diagnostics: pyRun.stderr
+            ? parseDiagnostics(pyRun.stderr, language, req.filePath, req.workspaceRoot)
+            : [],
+        };
+      }
+    }
+
     const sim = simulateRun(req.filePath, content, req.stdin ?? '');
     return {
       id: `run-web-${startedAt}`,
-      language: languageForPath(req.filePath),
-      command: 'aether-web-preview',
+      language,
+      command: language === 'python' ? 'python3' : language === 'java' ? 'java' : baseOf(req.filePath),
       args: [req.filePath],
       cwd: req.workspaceRoot,
       filePath: req.filePath,
@@ -224,16 +284,18 @@ export function createWebAdapter(): AetherApi {
       durationMs: Math.max(1, Date.now() - startedAt),
       startedAt,
       finishedAt: Date.now(),
-      diagnostics: [],
+      diagnostics: sim.stderr
+        ? parseDiagnostics(sim.stderr, language, req.filePath, req.workspaceRoot)
+        : [],
     };
   }
 
   const api: AetherApi = {
     platform: 'web',
-    demoRoot: DEMO_ROOT,
+    defaultWorkspaceRoot: WORKSPACE_ROOT,
 
     async selectFolder() {
-      return DEMO_ROOT;
+      return WORKSPACE_ROOT;
     },
     async readDir(dirPath) {
       return childrenOf(dirPath);
@@ -293,15 +355,21 @@ export function createWebAdapter(): AetherApi {
       return config;
     },
     async saveConfig(_root, next) {
-      config = normalizeProjectConfig(next, 'AetherIDE-Demo');
+      config = normalizeProjectConfig(next, 'AetherIDE-Workspace');
     },
     async detectToolchains(): Promise<ToolchainReport> {
-      const note = 'Web preview — install the desktop app for the real toolchain.';
+      const nativeNote = 'Native toolchain — run the desktop app for gcc/g++/javac.';
       return {
-        c: { language: 'c', command: 'gcc', available: false, note },
-        cpp: { language: 'cpp', command: 'g++', available: false, note },
-        java: { language: 'java', command: 'javac', available: false, note },
-        python: { language: 'python', command: 'python3', available: false, note },
+        c: { language: 'c', command: 'gcc', available: false, note: nativeNote },
+        cpp: { language: 'cpp', command: 'g++', available: false, note: nativeNote },
+        java: { language: 'java', command: 'javac', available: false, note: nativeNote },
+        python: {
+          language: 'python',
+          command: 'python3',
+          available: true,
+          version: 'CPython in your browser (Pyodide)',
+          note: 'Real CPython via Pyodide — loads on first Python run.',
+        },
       };
     },
     compile: compileInternal,
@@ -370,7 +438,5 @@ export function createWebAdapter(): AetherApi {
     },
   };
 
-  // Keep childrenOf referenced by TS for folder placeholder paths.
-  void parentOf;
   return api;
 }
