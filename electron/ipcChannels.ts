@@ -1,0 +1,22 @@
+/** IPC channel names — the preload bridge and main process share these. */
+export const IPC = {
+  selectFolder: 'dialog:selectFolder',
+  readDir: 'fs:readDir',
+  listFiles: 'fs:listFiles',
+  readFile: 'fs:readFile',
+  writeFile: 'fs:writeFile',
+  createFile: 'fs:createFile',
+  createFolder: 'fs:createFolder',
+  rename: 'fs:rename',
+  delete: 'fs:delete',
+  loadConfig: 'config:load',
+  saveConfig: 'config:save',
+  detectToolchains: 'toolchain:detect',
+  compile: 'build:compile',
+  run: 'run:execute',
+  runTests: 'run:testCases',
+  startRun: 'run:start',
+  writeStdin: 'run:stdin',
+  killRun: 'run:kill',
+  runStream: 'run:stream',
+} as const;
