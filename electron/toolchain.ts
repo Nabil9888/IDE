@@ -1,9 +1,3 @@
-/**
- * Toolchain detection — probes gcc / g++ / javac / python on PATH at startup
- * so the UI can warn ("g++ not found — install a C++ compiler") instead of
- * failing mysteriously on the first Build.
- */
-
 import { spawn } from 'node:child_process';
 import type { LanguageId, ToolchainReport, ToolchainStatus } from '../shared/types';
 
@@ -17,7 +11,6 @@ const PROBES: ProbeSpec[] = [
   { language: 'c', candidates: ['gcc'], versionArgs: ['--version'] },
   { language: 'cpp', candidates: ['g++'], versionArgs: ['--version'] },
   { language: 'java', candidates: ['javac'], versionArgs: ['-version'] },
-  // Python is `python` on Windows and usually `python3` elsewhere; probe both.
   { language: 'python', candidates: process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'], versionArgs: ['--version'] },
 ];
 
@@ -38,11 +31,11 @@ function probeOne(command: string, versionArgs: string[]): Promise<ToolchainStat
     }
     let out = '';
     const timer = setTimeout(() => {
-      try { child.kill(); } catch { /* already gone */ }
+      try { child.kill(); } catch {  }
       finish(null);
     }, 3000);
     child.stdout?.on('data', (d) => { out += String(d); });
-    child.stderr?.on('data', (d) => { out += String(d); }); // javac/java print to stderr
+    child.stderr?.on('data', (d) => { out += String(d); });
     child.on('error', () => {
       clearTimeout(timer);
       finish(null);
@@ -51,7 +44,7 @@ function probeOne(command: string, versionArgs: string[]): Promise<ToolchainStat
       clearTimeout(timer);
       if (code === 0 || out.trim()) {
         finish({
-          language: 'c', // overwritten by caller
+          language: 'c',
           command,
           available: true,
           version: out.split(/\r?\n/)[0]?.trim(),
@@ -93,7 +86,6 @@ export async function detectToolchains(): Promise<ToolchainReport> {
   return report;
 }
 
-/** Resolve the python executable actually present (cached after first hit). */
 let resolvedPython: string | null = null;
 export async function resolvePythonCommand(): Promise<string> {
   if (resolvedPython) return resolvedPython;

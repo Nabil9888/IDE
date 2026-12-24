@@ -3,7 +3,6 @@ import { FileCode2, Search } from 'lucide-react';
 import { useIdeStore, baseName } from '../store/useIdeStore';
 import { THEMES } from '../utils/theme';
 
-/** Fuzzy subsequence score: case-insensitive, basename hits weighted higher. */
 function fuzzyScore(query: string, candidate: string): number | null {
   const q = query.toLowerCase();
   const c = candidate.toLowerCase();

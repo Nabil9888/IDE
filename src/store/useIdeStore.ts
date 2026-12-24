@@ -1,13 +1,3 @@
-/**
- * AetherIDE global store (Zustand).
- *
- * Owns: workspace + file tree, editor tabs, diagnostics, build/run state,
- * console lines, test cases/results, bottom-panel + sidebar layout, and
- * user settings. All platform work goes through `getApi()` (Electron IPC in
- * the desktop app, persistent browser-workspace adapter in the browser) — the store
- * never touches Node, Electron or the filesystem directly.
- */
-
 import { create } from 'zustand';
 import type {
   BuildTask,
@@ -104,7 +94,6 @@ function updateTree(nodes: FileNode[], targetPath: string, fn: (node: FileNode) 
 
 function pushConsole(lines: ConsoleLine[], stream: ConsoleStream, text: string, ts = Date.now()): ConsoleLine[] {
   const parts = text.replace(/\r\n/g, '\n').split('\n');
-  // A trailing chunk without newline still becomes a line (streaming output).
   const next = [...lines];
   parts.forEach((part, i) => {
     const isLastEmpty = i === parts.length - 1 && part === '';
@@ -153,7 +142,6 @@ function persistSession(partial: {
   try {
     localStorage.setItem(SESSION_KEY, json);
   } catch {
-    /* storage full/unavailable — session simply won't persist */
   }
 }
 
@@ -161,7 +149,6 @@ const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const configTimer = { current: null as ReturnType<typeof setTimeout> | null };
 
 interface IdeState {
-  // workspace
   workspaceRoot: string | null;
   workspaceName: string;
   fileTree: FileNode[] | null;
@@ -170,14 +157,12 @@ interface IdeState {
   projectConfig: ProjectConfig | null;
   toolchain: ToolchainReport | null;
 
-  // editor
   tabs: EditorTab[];
   activeTabId: string | null;
   diagnostics: Diagnostic[];
   pendingJump: PendingJump | null;
   cursor: { line: number; column: number };
 
-  // build / run / tests
   buildTask: BuildTask | null;
   buildLog: ConsoleLine[];
   lastExecution: ExecutionResult | null;
@@ -190,7 +175,6 @@ interface IdeState {
   testResults: TestCaseResult[];
   selectedTestId: string | null;
 
-  // layout + ui
   bottomTab: BottomTabId;
   bottomHeight: number;
   sidebarWidth: number;
@@ -199,7 +183,6 @@ interface IdeState {
   quickOpenOpen: boolean;
   statusMessage: { kind: 'info' | 'error' | 'success'; text: string; ts: number } | null;
 
-  // actions
   init(): Promise<void>;
   openFolder(): Promise<void>;
   loadWorkspace(root: string): Promise<void>;
@@ -245,9 +228,6 @@ interface IdeState {
   clearConsole(): void;
 }
 
-// ---------------------------------------------------------------------------
-// Internal helpers that need get/set
-// ---------------------------------------------------------------------------
 
 type Get = () => IdeState;
 type Set = (partial: Partial<IdeState> | ((s: IdeState) => Partial<IdeState>)) => void;
@@ -295,9 +275,6 @@ async function compileTab(get: Get, set: Set, tab: EditorTab): Promise<BuildTask
   return task;
 }
 
-// ---------------------------------------------------------------------------
-// Store
-// ---------------------------------------------------------------------------
 
 export const useIdeStore = create<IdeState>()((set, get) => ({
   workspaceRoot: null,
@@ -336,7 +313,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
 
   async init() {
     const api = getApi();
-    // Interactive stream subscription (registered once).
     api.onRunOutput((event) => {
       const s = get();
       if (s.interactiveRunId && event.runId !== s.interactiveRunId) return;
@@ -376,11 +352,10 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
         await get().loadWorkspace(savedRoot);
         if (get().workspaceRoot) return;
       } catch {
-        /* stale session (folder moved/deleted) — fall through */
       }
     }
     if (api.platform === 'web') {
-      await get().openFolder(); // activates the browser workspace
+      await get().openFolder();
     }
   },
 
@@ -418,7 +393,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
       activeTabId: null,
     });
 
-    // Restore this workspace's previously open tabs.
     if (sessionRoot) {
       for (const p of savedOpenPaths) {
         if (typeof p === 'string') await get().openFile(p).catch(() => null);
@@ -428,7 +402,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
       }
     }
 
-    // Auto-open an entry file so first paint is never an empty editor.
     if (!get().activeTabId) {
       const entry = config.entryFile
         ? files.find((f) => f === config.entryFile || baseName(f) === config.entryFile)
@@ -586,7 +559,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
     const s = get();
     if (!s.workspaceRoot) return;
     const newPath = joinPath(parentPath(oldPath), newName);
-    // Unsaved edits would be orphaned by a rename — flush them first.
     await get().saveAll();
     await getApi().rename(s.workspaceRoot, oldPath, newPath);
     set((st) => ({
@@ -721,8 +693,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
         workspaceRoot: get().workspaceRoot as string,
         runId,
         stdin: '',
-        // Interactive sessions get a generous ceiling; one-shot runs keep the
-        // project-config timeout. Stop button kills immediately either way.
         timeoutMs: Math.max(get().projectConfig?.runTimeoutMs ?? 5000, 120000),
       });
     } catch (err) {
@@ -765,7 +735,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
         flags: flagsFor(s, tab.language),
         timeoutMs: s.projectConfig?.runTimeoutMs ?? 5000,
       });
-      // Recompute diffs renderer-side too, so every adapter returns full data.
       const results = raw.map((r) => ({ ...r, diff: diffLines(r.expectedStdout, r.actualStdout) }));
       const diags = results.flatMap((r) => r.diagnostics);
       const passed = results.filter((r) => r.status === 'passed').length;
@@ -898,8 +867,6 @@ export const useIdeStore = create<IdeState>()((set, get) => ({
   },
 }));
 
-// Persist session-relevant slices (subscribed after creation so it also runs
-// for the initial restore inside `init`).
 useIdeStore.subscribe((s) => {
   persistSession({
     workspaceRoot: s.workspaceRoot,

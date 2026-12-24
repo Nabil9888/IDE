@@ -7,7 +7,6 @@ import { useIdeStore } from '../store/useIdeStore';
 import { monacoThemeFor, THEMES } from '../utils/theme';
 import { getApi } from '../services/bridge';
 
-// Bundle the locally-imported Monaco build instead of loading from a CDN.
 loader.config({ monaco });
 
 const MARKER_OWNER = 'aether';
@@ -78,8 +77,6 @@ export default function EditorPane() {
   const handleMount: OnMount = useCallback(
     (editor, monacoInstance) => {
       editorRef.current = editor;
-      // Ctrl+S save, Ctrl+Shift+B build, Ctrl+Enter run — bound in the editor
-      // so they win over browser/Electron defaults while typing.
       editor.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyS, () => {
         void useIdeStore.getState().saveTab();
       });
@@ -100,7 +97,6 @@ export default function EditorPane() {
     [applyJump],
   );
 
-  // Diagnostics -> Monaco markers (squigglies + hover) and gutter glyphs.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !tab) return;
@@ -147,7 +143,6 @@ export default function EditorPane() {
     );
   }, [diagnostics, tab, editorRef.current]);
 
-  // Jump-to-line (Problems panel click / Error Lens).
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !pendingJump || !tab || pendingJump.path !== tab.path) return;

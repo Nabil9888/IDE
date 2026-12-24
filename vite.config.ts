@@ -2,9 +2,6 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-// Renderer bundle. `base: './'` keeps asset URLs relative so the same build
-// works when Electron loads dist/index.html via file://, and when the same
-// build is served from any static host.
 export default defineConfig({
   base: './',
   plugins: [react()],

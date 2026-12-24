@@ -48,7 +48,6 @@ function FlagInput({ language, label }: { language: LanguageId; label: string })
   const joined = configFlags.join(' ');
   const [text, setText] = useState(joined);
 
-  // Re-sync when the panel (re)opens or flags change elsewhere.
   useEffect(() => {
     if (settingsOpen) setText(joined);
     // eslint-disable-next-line react-hooks/exhaustive-deps

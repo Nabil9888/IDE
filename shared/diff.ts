@@ -1,15 +1,5 @@
 import type { DiffLine } from './types';
 
-/**
- * Line-based diff (LCS dynamic programming) used by the Error Lens.
- * Shared by the main process (fills `TestCaseResult.diff`) and the renderer.
- *
- * Comparison ignores trailing whitespace and a single trailing newline,
- * which is how compilers/runtimes actually differ from hand-written
- * expected output. Display text is the original (untrimmed) line.
- * Complexity O(n*m) in line counts — capped so a pathological output
- * cannot freeze the UI.
- */
 
 const MAX_DIFF_LINES = 2000;
 

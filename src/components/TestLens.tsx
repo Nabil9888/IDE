@@ -18,11 +18,6 @@ import { useIdeStore } from '../store/useIdeStore';
 import { THEMES } from '../utils/theme';
 import { getApi } from '../services/bridge';
 
-/**
- * Side-by-side Expected vs Actual diff for one test result.
- * Rows come from the shared LCS diff: equal lines align, deletions only
- * exist on the Expected side, insertions only on the Actual side.
- */
 function DiffView({ result }: { result: TestCaseResult }) {
   const settings = useIdeStore((s) => s.settings);
   const tokens = THEMES[settings.theme];
@@ -117,7 +112,7 @@ export default function TestLens() {
 
   return (
     <div className="flex h-full min-h-0">
-      {/* Left: editable test cases (persisted to .aetherconfig.json) */}
+      {}
       <div className={`flex w-[340px] shrink-0 flex-col border-r ${tokens.border}`}>
         <div className={`flex items-center gap-2 border-b px-3 py-1.5 ${tokens.border}`}>
           <FlaskConical size={14} className="text-cyan-400" />
@@ -198,7 +193,7 @@ export default function TestLens() {
         </div>
       </div>
 
-      {/* Right: results + Expected vs Actual diff */}
+      {}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={`flex items-center gap-2 border-b px-3 py-1.5 ${tokens.border}`}>
           <span className={`text-xs font-semibold ${tokens.text}`}>Live Execution Results</span>

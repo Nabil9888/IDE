@@ -1,4 +1,3 @@
-/** IPC channel names — the preload bridge and main process share these. */
 export const IPC = {
   selectFolder: 'dialog:selectFolder',
   readDir: 'fs:readDir',

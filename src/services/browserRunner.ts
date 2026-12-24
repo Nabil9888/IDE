@@ -1,16 +1,3 @@
-/**
- * In-browser runner for C / C++ / Java.
- *
- * A browser cannot spawn gcc/g++/javac (the desktop app runs those native
- * toolchains from the Electron main process). For the browser build this
- * module extracts `cout << ...` / `printf(...)` / `System.out.println(...)`
- * of literal values and simple integer variables, and performs lightweight
- * compile checks (missing semicolons, unbalanced brackets) whose raw text
- * flows through the same shared error parser as real compiler output.
- * Python in the browser runs on real CPython via Pyodide — see
- * pythonRunner.ts. Desktop builds never use this code path.
- */
-
 import { languageForPath } from '../../shared/types';
 
 type Env = Record<string, string | number>;
@@ -27,7 +14,6 @@ function unescapeString(inner: string): string {
   });
 }
 
-/** Split on a separator that is not inside quotes or brackets. */
 export function splitTopLevel(input: string, separator: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -76,12 +62,9 @@ function stringLiteralValue(expr: string): string {
   if (dq) return unescapeString(dq[1] as string);
   const sq = t.match(CHAR_STRING_RE);
   if (sq) return unescapeString(sq[1] as string);
-  // Python single/double quoted with same content checks above; also handle
-  // raw prefix-free literals already covered.
   return t;
 }
 
-/** Evaluate a purely numeric/identifier expression safely (charset-validated). */
 function evalNumeric(expr: string, env: Env): number | null {
   let substituted = expr.replace(/[A-Za-z_]\w*/g, (name) => {
     const v = env[name];
@@ -123,7 +106,6 @@ export function evalValue(expr: string, env: Env): string | number | null {
   return null;
 }
 
-/** Java-style string concatenation: "Sum: " + (a + b) */
 function evalConcat(expr: string, env: Env): string {
   const parts = splitTopLevel(expr, '+');
   if (parts.length === 1) {
@@ -139,9 +121,6 @@ function evalConcat(expr: string, env: Env): string {
 }
 
 function collectIntAssignments(content: string, env: Env, stdinNumbers: number[]): void {
-  // Line-based declarations: int a = 2, b = 3; / int a, b; (also long/double…)
-  // Line-based (not a global [^;]+ scan) so `int main() {` cannot swallow the
-  // first real declaration inside the function body.
   for (const rawLine of content.split(/\r?\n/)) {
     const decl = rawLine.match(/^\s*(?:int|long|short|double|float)\s+([^;{]+);?\s*$/);
     if (!decl) continue;
@@ -158,7 +137,6 @@ function collectIntAssignments(content: string, env: Env, stdinNumbers: number[]
       }
     }
   }
-  // Python: name = 2 / name = "text" / name = int(input())
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     const assign = line.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/);
@@ -174,9 +152,6 @@ function collectIntAssignments(content: string, env: Env, stdinNumbers: number[]
   }
 }
 
-// ---------------------------------------------------------------------------
-// Per-language literal-output simulation
-// ---------------------------------------------------------------------------
 
 function simulateCppLike(content: string, stdin: string): string {
   const stdinNumbers = (stdin.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
@@ -184,7 +159,6 @@ function simulateCppLike(content: string, stdin: string): string {
   collectIntAssignments(content, env, stdinNumbers);
 
   let out = '';
-  // printf("format %d\n", expr);
   const printfCall = /printf\s*\((.*?)\)\s*;/gs;
   const printfValues: { index: number; text: string }[] = [];
   let pm: RegExpExecArray | null;
@@ -260,7 +234,6 @@ function simulatePython(content: string, stdin: string): string {
     if (printMatch) {
       const args = splitTopLevel(printMatch[1] as string, ',').filter((a) => a.trim() !== '');
       const rendered = args.map((arg) => {
-        // strip trailing kwarg-looking pieces (sep=, end=)
         if (/^(sep|end|file|flush)\s*=/.test(arg.trim())) return null;
         const v = evalValue(arg, env);
         return v === null ? '' : String(v);
@@ -294,9 +267,6 @@ export function simulateRun(filePath: string, content: string, stdin: string): S
   }
 }
 
-// ---------------------------------------------------------------------------
-// Lightweight compile checks for the preview (real checks run in Electron)
-// ---------------------------------------------------------------------------
 
 export interface SimulatedDiagnosticLine {
   line: number;
@@ -366,7 +336,6 @@ export function findUnbalancedParen(content: string): SimulatedDiagnosticLine | 
 
 export interface SimulatedCompile {
   ok: boolean;
-  /** Raw compiler-style text (fed through the real error parser). */
   rawText: string;
 }
 

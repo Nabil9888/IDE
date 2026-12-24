@@ -1,16 +1,3 @@
-/**
- * Main-process build & execution pipeline.
- *
- * - Async `child_process.spawn`, streaming UTF-8 stdout/stderr, never blocking
- *   the Electron UI thread.
- * - Platform aware: `.exe` outputs and `\` separators on Windows, POSIX
- *   binaries elsewhere; Java class name derived from the file stem.
- * - Timeout guard: SIGTERM, then SIGKILL after a grace period, killing the
- *   whole process group on POSIX so infinite loops leave no orphans.
- * - Interactive runs are kept in a registry keyed by runId so the renderer
- *   can pipe stdin and kill them from the Console tab.
- */
-
 import { spawn, type ChildProcess } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -117,9 +104,6 @@ export async function runCommandFor(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Low-level spawn with timeout + streaming
-// ---------------------------------------------------------------------------
 
 export interface RawRun {
   stdout: string;
@@ -139,25 +123,24 @@ interface SpawnOptions {
 export function killChildTree(child: ChildProcess): void {
   const pid = child.pid;
   if (!pid) {
-    try { child.kill(); } catch { /* gone */ }
+    try { child.kill(); } catch {  }
     return;
   }
   if (IS_WIN) {
-    // taskkill /T kills the child tree; fall back to plain kill.
     try {
       spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }).unref();
     } catch {
-      try { child.kill(); } catch { /* gone */ }
+      try { child.kill(); } catch {  }
     }
     return;
   }
   try {
-    process.kill(-pid, 'SIGTERM'); // negative pid = process group
+    process.kill(-pid, 'SIGTERM');
     setTimeout(() => {
-      try { process.kill(-pid, 'SIGKILL'); } catch { /* already dead */ }
+      try { process.kill(-pid, 'SIGKILL'); } catch {  }
     }, KILL_GRACE_MS).unref?.();
   } catch {
-    try { child.kill('SIGTERM'); } catch { /* gone */ }
+    try { child.kill('SIGTERM'); } catch {  }
   }
 }
 
@@ -174,7 +157,6 @@ export function spawnCollecting(spec: CommandSpec, opts: SpawnOptions): Promise<
       env: process.env,
       windowsHide: true,
       shell: false,
-      // Own process group on POSIX so timeouts kill grandchildren too.
       detached: !IS_WIN,
     });
 
@@ -217,15 +199,11 @@ export function spawnCollecting(spec: CommandSpec, opts: SpawnOptions): Promise<
       try {
         child.stdin?.end(opts.stdin, 'utf8');
       } catch {
-        /* process already exited */
       }
     }
   });
 }
 
-// ---------------------------------------------------------------------------
-// Compile
-// ---------------------------------------------------------------------------
 
 let taskCounter = 0;
 
@@ -297,9 +275,6 @@ export async function compileFile(req: CompileRequest): Promise<BuildTask> {
   return task;
 }
 
-// ---------------------------------------------------------------------------
-// One-shot run
-// ---------------------------------------------------------------------------
 
 export async function runFile(req: RunRequest): Promise<ExecutionResult> {
   const language = languageForPath(req.filePath);
@@ -330,9 +305,6 @@ export async function runFile(req: RunRequest): Promise<ExecutionResult> {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Test-case runs (compile once, run sequentially) — used by the Error Lens.
-// ---------------------------------------------------------------------------
 
 function comparableOutput(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n$/, '');
@@ -345,8 +317,6 @@ export async function runAgainstTestCases(
   flags: string[] = [],
   timeoutMs = DEFAULT_RUN_TIMEOUT_MS,
 ): Promise<TestCaseResult[]> {
-  // Compile once up-front; a compile failure fails every case with the same
-  // diagnostics instead of running a stale binary.
   const build = await compileFile({ filePath, workspaceRoot, flags, timeoutMs: DEFAULT_BUILD_TIMEOUT_MS });
   if (build.status !== 'success') {
     return testCases.map((tc) => ({
@@ -396,9 +366,6 @@ export async function runAgainstTestCases(
   return results;
 }
 
-// ---------------------------------------------------------------------------
-// Interactive runs (streaming + live stdin)
-// ---------------------------------------------------------------------------
 
 interface InteractiveEntry {
   child: ChildProcess;
@@ -461,7 +428,7 @@ export async function startInteractiveRun(
   });
 
   if (req.stdin) {
-    try { child.stdin?.write(req.stdin, 'utf8'); } catch { /* exited already */ }
+    try { child.stdin?.write(req.stdin, 'utf8'); } catch {  }
   }
 }
 

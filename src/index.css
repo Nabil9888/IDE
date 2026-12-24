@@ -15,7 +15,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Slim scrollbars that match every theme */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(139, 152, 179, 0.45) transparent;
@@ -34,7 +33,6 @@ body {
   background: transparent;
 }
 
-/* Error Lens: glyph-margin marker next to lines with diagnostics */
 .aether-error-glyph {
   background: #ef4444;
   width: 8px !important;
@@ -52,7 +50,6 @@ body {
   cursor: pointer;
 }
 
-/* Monaco inherits the editor font stack incl. ligatures */
 .monaco-editor,
 .monaco-editor .margin,
 .monaco-editor .view-lines {
