@@ -1,0 +1,46 @@
+name: Build single-file exe
+
+on:
+  push:
+    branches:
+      - arena/28733681-ide
+    paths:
+      - .github/workflows/build-exe.yml
+      - scripts/build-single-exe.sh
+      - scripts/windows-launcher.c
+      - package-lock.json
+  workflow_dispatch:
+    inputs:
+      upload_to_release:
+        description: "Release tag to attach AetherIDE.exe to"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (Electron binary not needed to build the app)
+        run: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
+
+      - name: Build app and single-file exe
+        run: bash scripts/build-single-exe.sh
+
+      - name: Show exe hash
+        run: sha256sum release/AetherIDE.exe && ls -lh release/AetherIDE.exe
+
+      - name: Upload exe to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${{ inputs.upload_to_release || 'v0.1.0' }}" release/AetherIDE.exe --clobber
